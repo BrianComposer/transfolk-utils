@@ -5,12 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "transfolk-utils"
 version = "0.1.0"
+license = { file = "LICENSE" }
+authors = [
+    { name = "Brian Martínez-Rodríguez" }
+]
 description = "MusicXML corpus cleaning, preprocessing and quality assessment for TransFolk"
 readme = "README.md"
 requires-python = ">=3.11"
 keywords = ["TransFolk", "MusicXML", "music21", "corpus", "preprocessing"]
 dependencies = [
-    "music21==9.9.2",
+    "music21>=8.3.0",
     "lxml>=5,<7",
     "matplotlib>=3.8,<4",
     "numpy>=1.26.4,<3",

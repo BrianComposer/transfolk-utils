@@ -45,3 +45,4 @@ Desktop.ini
 !examples/corpus/**/*.xml
 !examples/corpus/**/*.musicxml
 !examples/corpus/**/*.mxl
+!docs/images/validation/*.png

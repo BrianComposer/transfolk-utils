@@ -6,6 +6,25 @@ Clean MusicXML scores for TransFolk and measure what changed. The two launchers 
 
 The distribution is named `transfolk-utils`. Its Python import name is `transfolk_utils`. No TransFolk model, database or external notation program is needed.
 
+
+---
+
+## Author
+Brian Martínez-Rodríguez
+
+GitHub: https://github.com/BrianComposer
+
+Email: info@brianmartinez.music
+
+Web: www.brianmartinez.music
+
+## License
+
+MIT License
+
+---
+
+
 ## Install and try the example
 
 Extract the ZIP and open a terminal in the directory containing `pyproject.toml`. Use a separate virtual environment. The commands below use Python 3.12.
@@ -141,9 +160,29 @@ In `compare` mode, check the matched path count first. A file present on only on
 
 In `single` mode the audit goes directly into `REPORTS_DIR`. The two Excel workbooks and the comparison directory are specific to compare mode. Use `--no-plots` or `--no-excel` to skip those exports. Use a new report directory for each run you want to retain. Reusing a directory replaces same-name reports and can leave older optional exports in place.
 
+### How the validator reads a score
+
+1. **Open and parse.** The validator reads the XML, locating the score through `META-INF/container.xml` for an `.mxl` archive and reorganizing `score-timewise` scores by part. It tests importability with music21 and records the parser result. The musical checks then inspect the MusicXML itself, including when the music21 import fails.
+2. **Reconstruct the timeline.** The validator divides `<duration>` by `<divisions>` using exact fractions in quarter-note units. It moves the cursor with `<backup>` and `<forward>`, places chord tones at the same onset and gives grace notes zero metric duration. It compares effective durations with written figures, including dots and tuplet ratios. For each measure it checks the coverage of written notes and rests against the prevailing meter and checks for gaps and overlaps within voices.
+3. **Check the musical structure.** The validator checks part IDs, measure numbering, time signatures, clef declarations, voice and staff counts, written MIDI range (30–110 by default), tuplets, ties and pickups. For an outgoing tie it looks for the same pitch at the next attack in the voice and allows a matching marked continuation in another voice. Ambiguous timing or repeat routes can make the check inconclusive. The pickup check compares the duration of written rests before the first note with the padding needed on the left. It can use the next measure's meter for a short opening marked as a pickup or supported by a complementary closing measure. A `<forward>` moves the cursor and leaves the interval unwritten.
+
+Each finding has a code and severity, with its location and expected and observed values when available. Duplicate candidates are grouped by file SHA-256 and by a musical fingerprint with pitches expressed relative to the first pitched event. In `compare`, both folders are audited independently. For matched paths, the validator then compares `ERROR` and `WARNING` findings by code, part, measure position, voice, staff and onset. It tracks appearances and disappearances as unverified when the corresponding location could not be checked in the other version.
+
 ### Interpret the quality score
 
 The global score is 100 minus the arithmetic mean of the 18 indicator percentages. Each percentage counts affected scores among the scores assessable for that indicator. All indicators carry equal weight.
+
+For a corpus of $N$ scores, let $A_i$ be the number of files with a confirmed finding for indicator $i$ and $E_i$ the number of files with an assessable result for that indicator. A file contributes at most once to $A_i$, regardless of how many occurrences it contains. A confirmed finding is assessable regardless of completeness elsewhere in the file. An inconclusive check without a confirmed finding is unassessed.
+
+$$
+\begin{aligned}
+p_i &= 100\,\frac{A_i}{E_i}, \\
+Q &= 100 - \frac{1}{18}\sum_{i=1}^{18} p_i, \\
+\text{Coverage (\%)} &= 100\,\frac{\sum_{i=1}^{18} E_i}{18N}.
+\end{aligned}
+$$
+
+The calculation uses unrounded percentages. A finding can affect more than one indicator. A note below the pitch range, for example, contributes to both `out_of_range_notes` and `pitch_below_range`. The index also reflects some `WARNING` and `INFO` findings, such as a flagged tie or an abbreviated measure recorded under `underfilled_measures`.
 
 | Group | Indicators |
 | --- | --- |
@@ -154,6 +193,46 @@ The global score is 100 minus the arithmetic mean of the 18 indicator percentage
 | Pitch and ties | `out_of_range_notes`, `pitch_above_range`, `pitch_below_range`, `invalid_ties` |
 
 A pickup that still needs written rests on the left contributes to `pickup_no_measures`. A decline in this count is useful evidence of successful padding. Check `coverage_pct` alongside the score. If any indicator has no assessable files, the global score is unavailable. Use `global_quality.paired` in `comparison_statistics.json` to compare only matched scores with complete assessments on both sides.
+
+An exact score of 100% means all 18 observed prevalences are zero. At 100% coverage, every file has been assessed for all 18 indicators. `full_corpus_bounds` shows the scores obtained by treating every unassessed file–indicator pair as affected and as clear, respectively. For a fully assessed file, the individual score is 100 times the fraction of its 18 indicators that are clear. `global_quality.paired` averages those individual scores over the same matched files at each stage.
+
+### Compare-mode charts
+
+With plots enabled, `compare` writes the figures as PNG and PDF files under `REPORTS_DIR/comparison/plots/`. The four charts below use all files from each stage's audit. Their horizontal axes show positive values on a base-10 logarithmic scale. Open circles in the separate `0` column represent exact zeros. The label `s/d` indicates unavailable data.
+
+#### Errors per file (`errors_comparison.png`)
+
+![Distribution of ERROR findings per MusicXML file before and after cleaning](docs/images/validation/errors_comparison.png)
+
+The validator takes the number of `ERROR` findings in each file and counts how many files fall in each row. The vertical axis lists error counts or ranges and the horizontal axis shows file frequency. `frequency_bins()` pools the two stages to choose shared rows. When there are up to 14 distinct counts, each gets its own row. With more distinct counts, it bins positive values using geometrically spaced edges rounded to integers and keeps zero errors in its own row when present. The example shows 357 files with zero errors before cleaning and 375 afterward. A circle at zero frequency means that stage has no files in that row.
+
+#### Score audit states (`quality_states.png`)
+
+![Counts of MusicXML scores with errors, partial audits and no errors before and after cleaning](docs/images/validation/quality_states.png)
+
+The validator assigns one state per file and plots the number of files in each state. It applies the rules in this order.
+
+1. **`con errores`** if the file has at least one `ERROR` finding.
+2. **`parcial`** if musical analysis could not be completed or any enabled check produced an `UNVERIFIED` finding.
+3. **`sin errores`** for the remaining files. These can still have `WARNING` or `INFO` findings.
+
+In the example, the 357 files with zero errors before cleaning comprise 47 partial audits and 310 files classified as `sin errores`. After cleaning, all 375 files are classified as `sin errores`.
+
+#### Indicator prevalence (`indicator_prevalence_before_after.png`)
+
+![Percentage of assessable scores affected by each of the 18 indicators before and after cleaning](docs/images/validation/indicator_prevalence_before_after.png)
+
+The validator plots `indicators.<name>.pct` from each audit summary in `QUALITY_INDICATORS` order. Each row shows $p_i = 100 A_i / E_i$ for one indicator, in blue before cleaning and orange afterward. An affected file contributes once to $A_i$ even if it has several findings for that indicator. The denominator $E_i$ counts assessable files and can vary by indicator and stage. For this chart, a circle at zero means no assessable files were affected. The validator shows `s/d` if an indicator has no assessable files.
+
+In this run, `pickup_no_measures` falls from 51.1% to 0%, `underfilled_measures` from 57.8% to 0%, and `invalid_ties` from 21.07% to 0%. `invalid_tuplets` remains at 1.333% and `rest_only_measures` falls from 20.53% to 0.5333%. These last two rows are the only nonzero prevalences after cleaning. Subtracting the mean of all 18 unrounded percentages from 100 gives the global quality score of 99.90% shown below.
+
+#### Global corpus quality (`global_quality_before_after.png`)
+
+![Global quality increases from 88.21% to 99.90%, with coverage increasing from 96.15% to 100%](docs/images/validation/global_quality_before_after.png)
+
+The validator plots the $Q$ value for each audit on the percentage axis. The caption reports coverage for both stages and the change $Q_{\mathrm{after}} - Q_{\mathrm{before}}$ in percentage points when both scores are available. In the example, quality rises from 88.21% to 99.90% (+11.69 percentage points) and coverage rises from 96.15% to 100%. Nonzero prevalence in the selected indicators accounts for the remaining gap to 100% quality.
+
+The image links load the four PNG files from `docs/images/validation/` relative to this README. To refresh the figures, copy the corresponding PNGs from `REPORTS_DIR/comparison/plots/` into that directory and keep their filenames.
 
 ## Development and verification
 

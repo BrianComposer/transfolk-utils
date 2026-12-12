@@ -35,7 +35,7 @@ def get_part1_all_voices(input_stream):
         new_measure = stream.Measure(number=measure.number)
 
         # Copiar atributos (clave, compás, armadura, etc.)
-        for attr in measure.flat:
+        for attr in measure.flatten():
             pass  # (no-op, seguridad)
 
         if measure.timeSignature:
@@ -818,7 +818,7 @@ def fix_edge_time_signatures(measures):
 
 
 
-def normalize_musicxml_corpus_new(
+def normalize_musicxml_corpus(
     data_dir,
     output_dir,
     allowed_durations,
@@ -987,12 +987,12 @@ def normalize_musicxml_corpus_new(
 
             #Detectamos cambios de Time signature
             try:
-                if len(m.flat.getElementsByClass("TimeSignature"))==0:
+                if len(m.flatten().getElementsByClass("TimeSignature"))==0:
                     #Si el compás no tiene definida el time signature, asignamos el estimado
                     ts_mes=time_signatures[mi]
                     new_measure.insert(0.0, meter.TimeSignature(ts_mes.ratioString))
                 else:
-                    ts_mes = m.flat.getElementsByClass("TimeSignature")[0]
+                    ts_mes = m.flatten().getElementsByClass("TimeSignature")[0]
                     if ts_mes.ratioString!=time_signatures[mi].ratioString:
                         ts_mes=time_signatures[mi]
                         print(f"🔧 TS inconsistente. Asignamos: {ts_mes.ratioString}")

@@ -13,4 +13,9 @@ REPORTS_DIR = ROOT / "outputs" / "reports"
 MODE = "compare"  # Use "single" to audit CORPUS_DIR alone.
 
 if __name__ == "__main__":
-    raise SystemExit(main(corpus=CORPUS_DIR, cleaned=CLEANED_DIR, reports=REPORTS_DIR, mode=MODE))
+    raise SystemExit(
+        main(
+            corpus=CORPUS_DIR,
+            cleaned=CLEANED_DIR,
+            reports=REPORTS_DIR,
+            mode=MODE))

@@ -6,7 +6,7 @@ from shutil import copyfile
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from .dataCleaning import normalize_musicxml_corpus_new
+from .dataCleaning import normalize_musicxml_corpus
 
 _BATCH_SIZE = 256
 
@@ -39,7 +39,7 @@ def _clean_batch(sources: list[Path], dest: Path, cleaned: Path, options: dict) 
             names[name] = source.name
             copyfile(source, inputs / name)
 
-        result = normalize_musicxml_corpus_new(inputs, outputs, **options)
+        result = normalize_musicxml_corpus(inputs, outputs, **options)
         for item in result["files"]:
             if item["status"] != "saved":
                 continue
@@ -59,7 +59,7 @@ def clean_files(corpus: Path, cleaned: Path, files: list[Path], **options) -> Co
     # The upstream function uses the basename as its entire output path. Keep
     # the usual single-directory case as one direct call, with no extra copies.
     if all(p.parent == corpus and p.suffix.lower() != ".mxl" for p in files):
-        result = normalize_musicxml_corpus_new(corpus, cleaned, **options)
+        result = normalize_musicxml_corpus(corpus, cleaned, **options)
         return Counter(result["totals"])
 
     # Group by exact suffix as well as folder so that a.xml, a.XML and a.mxl
