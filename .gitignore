@@ -1,0 +1,47 @@
+# Python environments, bytecode and packaging
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+.venv*/
+venv/
+env/
+build/
+dist/
+wheelhouse/
+pip-wheel-metadata/
+
+# Local tools and test output
+.coverage*
+htmlcov/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.ipynb_checkpoints/
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local configuration, scores and generated files
+.env
+.env.*
+!.env.example
+/data/
+/corpora/
+/corpus/
+/cleaned/
+/outputs/
+/reports/
+*.log
+*.xml
+*.musicxml
+*.mxl
+*.xlsx
+!examples/corpus/**/*.xml
+!examples/corpus/**/*.musicxml
+!examples/corpus/**/*.mxl

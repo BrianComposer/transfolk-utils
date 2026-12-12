@@ -1,0 +1,10 @@
+* text=auto eol=lf
+
+# The upstream files use different line endings. Preserve their original bytes.
+/src/transfolk_utils/cleaning/dataCleaning.py -text !eol
+/src/transfolk_utils/validation/musicxml_corpus_validator.py -text !eol
+
+*.mxl binary
+*.xlsx binary
+*.png binary
+*.pdf binary

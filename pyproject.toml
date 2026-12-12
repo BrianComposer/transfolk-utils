@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "transfolk-utils"
+version = "0.1.0"
+description = "MusicXML corpus cleaning, preprocessing and quality assessment for TransFolk"
+readme = "README.md"
+requires-python = ">=3.11"
+keywords = ["TransFolk", "MusicXML", "music21", "corpus", "preprocessing"]
+dependencies = [
+    "music21==9.9.2",
+    "lxml>=5,<7",
+    "matplotlib>=3.8,<4",
+    "numpy>=1.26.4,<3",
+    "openpyxl>=3.1.5,<4",
+    "pandas>=2.2,<4",
+    "tqdm>=4.66,<5",
+]
+
+[project.scripts]
+transfolk-clean = "transfolk_utils.cleaning.cli:main"
+transfolk-validate = "transfolk_utils.validation.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["transfolk_utils*"]
+namespaces = false
+
+[tool.ruff]
+line-length = 100
+force-exclude = true
+extend-exclude = [
+    "src/transfolk_utils/cleaning/dataCleaning.py",
+    "src/transfolk_utils/validation/musicxml_corpus_validator.py",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "PLW1510"]

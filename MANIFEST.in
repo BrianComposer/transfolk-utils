@@ -1,0 +1,4 @@
+include README.md requirements.txt .gitattributes .gitignore
+recursive-include scripts *.py
+recursive-include examples/corpus *.musicxml
+recursive-include tests *.py
