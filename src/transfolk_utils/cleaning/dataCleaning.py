@@ -25,9 +25,14 @@ def get_part1_all_voices(input_stream):
         raise Exception(f"⚠️ Sin compases detectados. Omitido.")
 
     # 3. Crear nueva Part de salida
+    #new_part = stream.Part()
+    #new_part.id = original_part.id
+    #new_part.insert(0, original_part.getInstrument(returnDefault=True))
     new_part = stream.Part()
-    new_part.id = original_part.id
+    if original_part.id != id(original_part):
+        new_part.id = original_part.id
     new_part.insert(0, original_part.getInstrument(returnDefault=True))
+
 
     # 4. Iterar por compases
     for measure in original_part.getElementsByClass(stream.Measure):
@@ -92,11 +97,11 @@ def copy_key_signature(score, new_part):
     try:
         orig_key = score.recurse().getElementsByClass(key.KeySignature)[0]
         new_part.insert(0.0, key.KeySignature(orig_key.sharps))
-        print(f"🎯 Armadura copiada: {orig_key.sharps} alteraciones.")
+        #raise Exception(f"🎯 Armadura copiada: {orig_key.sharps} alteraciones.")
     except IndexError:
-        print("⚠️ Sin armadura detectada (se omitirá).")
+        raise Exception("⚠️ Sin armadura detectada (se omitirá).")
     except Exception as e:
-        print(f"⚠️ Error leyendo armadura (se omitirá): {e}")
+        raise Exception(f"⚠️ Error leyendo armadura (se omitirá): {e}")
 
 def trim_score(orig_measures):
     if not orig_measures:
@@ -580,7 +585,6 @@ def sort_anacruse(elems):
 
     if rests and notes:
         elems[:] = rests + notes
-        print(f"🟢 c. Silencios reordenados en anacrusa.")
         return True
     else:
         return False
@@ -828,7 +832,8 @@ def normalize_musicxml_corpus(
     midi_max=83,
     create_title=False,
     respect_time_signature_changes=False,
-    respect_ties=True
+    respect_ties=True,
+    verbose = False
 ):
     """
     Limpieza y normalización métrica y rítmica avanzada de corpus MusicXML.
@@ -849,7 +854,7 @@ def normalize_musicxml_corpus(
 
     # Obtiene todas los xml del directorio
     files = list_musicxml_files(data_dir)
-    print(f"\n🎼 Archivos detectados: {len(files)}\n")
+    print(f"🎼 Archivos detectados: {len(files)}")
 
     total_read = 0
     total_processed = 0
@@ -870,11 +875,15 @@ def normalize_musicxml_corpus(
             "saved": 0
         }
     }
+    #counter = 0
+    #for src in files:
+        #counter += 1
+        #print(f"──────────────────────────────────────────────")
+        #print(f"Procesando ({counter}/{len(files)}): {src.name}")
 
-    for src in files:
-        print(f"──────────────────────────────────────────────")
-        print(f"Procesando: {src.name}")
+    from tqdm import tqdm
 
+    for src in tqdm(files, desc="Normalizando", unit="archivo"):
         file_summary = {
             "file": src.name,
             "status": None,
@@ -885,7 +894,7 @@ def normalize_musicxml_corpus(
 
         out_path = output_dir / src.name
         if out_path.exists() and not overwrite:
-            print(f"⏭️ Ya existe en salida y overwrite=False → omitido: {out_path.name}")
+            if verbose: print(f"⏭️ Ya existe en salida y overwrite=False → omitido: {out_path.name}")
             total_ignored += 1
             file_summary["status"] = "ignored"
             file_summary["messages"].append(f"Ya existe en salida y overwrite=False: {out_path.name}")
@@ -896,7 +905,7 @@ def normalize_musicxml_corpus(
             score = converter.parse(src)
             total_read += 1
         except Exception as e:
-            print(f"⛔ Error al leer {src.name}: {e}")
+            if verbose: print(f"⛔ Error al leer {src.name}: {e}")
             total_errors += 1
             file_summary["status"] = "error"
             file_summary["messages"].append(f"Error al leer: {e}")
@@ -915,14 +924,22 @@ def normalize_musicxml_corpus(
             new_score.metadata.title = src.stem
 
         # 3. Copiar armadura
-        copy_key_signature(score, new_part)
+        try:
+            copy_key_signature(score, new_part)
+        except Exception as e:
+            if verbose: print(f"{e}")
+            total_ignored += 1
+            file_summary["status"] = "ignored"
+            file_summary["messages"].append(f"{e}")
+            summary["files"].append(file_summary)
+            continue
 
 
         # 4. Obtener primera parte, revisando las voces 2, 3 y 4
         try:
             orig_part = get_part1_all_voices(score)
         except Exception as e:
-            print(f"⚠️ {src.name}: Error obteniendo parts ({e}). Omitido.")
+            if verbose: print(f"⚠️ {src.name}: Error obteniendo parts ({e}). Omitido.")
             total_ignored += 1
             file_summary["status"] = "ignored"
             file_summary["messages"].append(f"Error obteniendo parts: {e}")
@@ -936,7 +953,7 @@ def normalize_musicxml_corpus(
             orig_measures = list(orig_part.getElementsByClass(stream.Measure))
             orig_measures = trim_score2(orig_measures)
         except Exception as e:
-            print(f"⚠️ {src.name}: Error eliminando compases vacios ({e}). Omitido.")
+            if verbose: print(f"⚠️ {src.name}: Error eliminando compases vacios ({e}). Omitido.")
             total_ignored += 1
             file_summary["status"] = "ignored"
             file_summary["messages"].append(f"Error eliminando compases vacios: {e}")
@@ -947,7 +964,7 @@ def normalize_musicxml_corpus(
         try:
             orig_measures = clean_sparse_measures(orig_measures, density_threshold=0.35)
         except Exception as e:
-            print(f"⚠️ {src.name}: Error eliminando compases vacios ({e}). Omitido.")
+            if verbose: print(f"⚠️ {src.name}: Error eliminando compases vacios ({e}). Omitido.")
             total_ignored += 1
             file_summary["status"] = "ignored"
             file_summary["messages"].append(f"Error eliminando compases con baja densidad: {e}")
@@ -966,7 +983,7 @@ def normalize_musicxml_corpus(
             # new_part.insert(0.0, meter.TimeSignature(ts_to_use.ratioString))
             # print(f"✅ Compás asignado: {ts_to_use.ratioString} (duración esperada {float(exp_len):.2f})")
         except Exception as e:
-            print(f"⚠️ {src.name}: Error estimando la lista global de TS ({e}). Omitido.")
+            if verbose: print(f"⚠️ {src.name}: Error estimando la lista global de TS ({e}). Omitido.")
             total_ignored += 1
             file_summary["status"] = "ignored"
             file_summary["messages"].append(f"Error estimando la lista global de TS: {e}")
@@ -995,14 +1012,14 @@ def normalize_musicxml_corpus(
                     ts_mes = m.flatten().getElementsByClass("TimeSignature")[0]
                     if ts_mes.ratioString!=time_signatures[mi].ratioString:
                         ts_mes=time_signatures[mi]
-                        print(f"🔧 TS inconsistente. Asignamos: {ts_mes.ratioString}")
+                        if verbose: print(f"🔧 TS inconsistente. Asignamos: {ts_mes.ratioString}")
                         file_summary["messages"].append(
                             f"TS inconsistente en compás {m.number}. Asignamos: {ts_mes.ratioString}"
                         )
                     new_measure.insert(0.0, meter.TimeSignature(ts_mes.ratioString))
 
             except Exception as e:
-                print(f"Error al acceder a la time signature {e}")
+                if verbose: print(f"Error al acceder a la time signature {e}")
                 file_summary["messages"].append(f"Error al acceder a la time signature: {e}")
                 pass
             exp_len = expected_len_from_ts(ts_mes)
@@ -1048,7 +1065,7 @@ def normalize_musicxml_corpus(
                     dur_frac = ql_to_frac(float(el.quarterLength))
                     dur_q = closest_allowed(dur_frac, allowed_durations)
                     if abs(dur_q - dur_frac) > Fraction(1, 1000):
-                        print(f"🔧 c.{m.number}: dur {float(dur_frac):.6f} ajustada a {float(dur_q):.6f}")
+                        if verbose: print(f"🔧 c.{m.number}: dur {float(dur_frac):.6f} ajustada a {float(dur_q):.6f}")
                         modified = True
                         file_summary["messages"].append(
                             f"c.{m.number}: dur {float(dur_frac):.6f} ajustada a {float(dur_q):.6f}"
@@ -1059,9 +1076,9 @@ def normalize_musicxml_corpus(
                             elems.append(create_note_or_rest(el, dur_q, midi_min, midi_max, respect_ties, dots, triplet, figure, figureTriplet))
                             buf_len = buf_len + dur_q
                         else:
-                            print(f"⚠️ c.{m.number}: elemento no visible excluído.")
+                            if verbose: print(f"⚠️ c.{m.number}: elemento no visible excluído.")
                     else:
-                        print(f"⚠️ c.{m.number} lleno: dur {float(dur_q):.6f} excluída.")
+                        if verbose: print(f"⚠️ c.{m.number} lleno: dur {float(dur_q):.6f} excluída.")
 
 
             # =====================================================
@@ -1070,6 +1087,7 @@ def normalize_musicxml_corpus(
             if mi == 0 and len(elems) > 0:
                 if sort_anacruse(elems):
                     modified = True
+                    if verbose: print(f"🟢 c. Silencios reordenados en anacrusa.")
                     file_summary["messages"].append("Primer compás: anacrusa reordenada")
 
 
@@ -1111,7 +1129,7 @@ def normalize_musicxml_corpus(
         new_score.append(new_part)
         try:
             new_score.write('musicxml', fp=str(out_path).replace(".mxl",".xml"))
-            print(f"💾 Guardado → {out_path.name}")
+            if verbose: print(f"💾 Guardado → {out_path.name}")
             total_saved += 1
             total_processed += 1
 
@@ -1120,7 +1138,7 @@ def normalize_musicxml_corpus(
             file_summary["modified"] = modified
             summary["files"].append(file_summary)
         except Exception as e:
-            print(f"❌ Error guardando {out_path.name}: {e}")
+            if verbose: print(f"❌ Error guardando {out_path.name}: {e}")
             total_errors += 1
             file_summary["status"] = "error"
             file_summary["messages"].append(f"Error guardando {out_path.name}: {e}")
